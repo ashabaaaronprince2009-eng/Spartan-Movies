@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,12 +13,15 @@
     h1 { font-size: 1.6rem; color: #ff4d4d; }
     .status-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 0.9rem; }
     .pill { background: #1e1e1e; border: 1px solid #333; padding: 6px 12px; border-radius: 999px; }
-    button { background: #ff4d4d; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    button, select { background: #ff4d4d; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    select { background: #1e1e1e; border: 1px solid #444; font-weight: normal; }
     button.secondary { background: #262626; border: 1px solid #444; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    h2 { margin: 22px 0 12px; font-size: 1.2rem; }
+    .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 22px 0 12px; }
+    h2 { font-size: 1.2rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .card { background: #1b1b1b; border: 1px solid #2c2c2c; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .vj-tag { display: inline-block; width: fit-content; background: #2a1d1d; color: #ff8585; border: 1px solid #522929; padding: 3px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: bold; }
     .meta { color: #b5b5b5; font-size: 0.85rem; }
     .price { font-size: 1.1rem; font-weight: bold; color: #ffd166; }
     .msg { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: #1d2633; border: 1px solid #355070; display: none; }
@@ -27,7 +31,7 @@
   <header>
     <div>
       <h1>Spartan Movies</h1>
-      <p class="meta">Daily free streaming limit + flexible passes</p>
+      <p class="meta">Translated movies • Daily free limit + flexible passes</p>
     </div>
     <div class="status-bar">
       <span class="pill" id="planStatus">Pass: Free Daily Limit</span>
@@ -38,7 +42,15 @@
 
   <div class="msg" id="messageBox"></div>
 
-  <h2>Featured Movies</h2>
+  <div class="section-head">
+    <h2>Translated Movies</h2>
+    <label class="meta">
+      VJ:
+      <select id="vjFilter" onchange="renderMovies()">
+        <option value="ALL">All VJs</option>
+      </select>
+    </label>
+  </div>
   <div class="grid" id="movieGrid"></div>
 
   <h2>Subscription Passes (UGX)</h2>
@@ -47,10 +59,10 @@
   <script>
     const FREE_DAILY_LIMIT = 2;
     const movies = [
-      { id: "m1", title: "Spartan Vanguard", genre: "Action", year: 2025 },
-      { id: "m2", title: "Night Over Kampala", genre: "Drama", year: 2024 },
-      { id: "m3", title: "Laughs on the Block", genre: "Comedy", year: 2025 },
-      { id: "m4", title: "Signal in the Valley", genre: "Thriller", year: 2024 }
+      { id: "m1", title: "Spartan Vanguard", vj: "VJ Junior", genre: "Action", year: 2025 },
+      { id: "m2", title: "Night Over Kampala", vj: "VJ Emmy", genre: "Drama", year: 2024 },
+      { id: "m3", title: "Laughs on the Block", vj: "VJ Ice P", genre: "Comedy", year: 2025 },
+      { id: "m4", title: "Signal in the Valley", vj: "VJ Jingo", genre: "Thriller", year: 2024 }
     ];
 
     const plans = [
@@ -87,15 +99,27 @@
         "Free watches used today: " + state.freeUsed + " / " + FREE_DAILY_LIMIT;
     }
 
-    function watchMovie(title) {
+    function populateVjFilter() {
+      const select = document.getElementById("vjFilter");
+      const vjs = [...new Set(movies.map((m) => m.vj))];
+      vjs.forEach((vj) => {
+        const opt = document.createElement("option");
+        opt.value = vj;
+        opt.textContent = vj;
+        select.appendChild(opt);
+      });
+    }
+
+    function watchMovie(title, vj) {
+      const label = `${title} (${vj})`;
       if (state.activePlan) {
-        showMessage("Playing \"" + title + "\" with your active " + state.activePlan + ".");
+        showMessage("Playing \"" + label + "\" with your active " + state.activePlan + ".");
         return;
       }
       if (state.freeUsed < FREE_DAILY_LIMIT) {
         state.freeUsed += 1;
         saveState();
-        showMessage("Playing \"" + title + "\" (" + state.freeUsed + " of " + FREE_DAILY_LIMIT + " free daily watches used).");
+        showMessage("Playing \"" + label + "\" (" + state.freeUsed + " of " + FREE_DAILY_LIMIT + " free daily watches used).");
       } else {
         showMessage("Daily free limit reached. Choose a pass below to keep watching today.");
       }
@@ -109,17 +133,21 @@
 
     function renderMovies() {
       const grid = document.getElementById("movieGrid");
+      const selectedVj = document.getElementById("vjFilter").value;
       grid.innerHTML = "";
       const freeExhausted = !state.activePlan && state.freeUsed >= FREE_DAILY_LIMIT;
-      movies.forEach((m) => {
+      const filtered = selectedVj === "ALL" ? movies : movies.filter((m) => m.vj === selectedVj);
+
+      filtered.forEach((m) => {
         const card = document.createElement("div");
         card.className = "card";
         card.innerHTML = `
           <div>
-            <h3>${m.title}</h3>
-            <p class="meta">${m.genre} • ${m.year}</p>
+            <span class="vj-tag">${m.vj}</span>
+            <h3 style="margin-top:6px;">${m.title}</h3>
+            <p class="meta">${m.genre} • ${m.year} • Translated</p>
           </div>
-          <button ${freeExhausted ? "disabled" : ""} onclick="watchMovie('${m.title.replace(/'/g, "\\'")}')">
+          <button ${freeExhausted ? "disabled" : ""} onclick="watchMovie('${m.title.replace(/'/g, "\\'")}', '${m.vj.replace(/'/g, "\\'")}')">
             ${freeExhausted ? "Limit Reached" : "Watch Now"}
           </button>
         `;
@@ -158,10 +186,10 @@
       };
     });
 
+    populateVjFilter();
     renderStatus();
     renderMovies();
     renderPlans();
   </script>
 </body>
 </html>
-
