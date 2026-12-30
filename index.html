@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,11 +18,15 @@
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin: 22px 0 12px; }
     h2 { font-size: 1.2rem; }
+    .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; background: #171717; border: 1px solid #2c2c2c; border-radius: 10px; padding: 14px; }
+    .stat-box { background: #202020; border: 1px solid #2f2f2f; border-radius: 8px; padding: 12px; }
+    .stat-label { color: #b5b5b5; font-size: 0.8rem; }
+    .stat-value { font-size: 1.15rem; font-weight: bold; color: #ffffff; margin-top: 4px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .card { background: #1b1b1b; border: 1px solid #2c2c2c; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
     .vj-tag { display: inline-block; width: fit-content; background: #2a1d1d; color: #ff8585; border: 1px solid #522929; padding: 3px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: bold; }
+    .live-tag { display: inline-block; width: fit-content; background: #162b20; color: #5ce69b; border: 1px solid #25573c; padding: 3px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: bold; }
     .meta { color: #b5b5b5; font-size: 0.85rem; }
-    .price { font-size: 1.1rem; font-weight: bold; color: #ffd166; }
     .msg { margin-top: 14px; padding: 10px 14px; border-radius: 8px; background: #1d2633; border: 1px solid #355070; display: none; }
   </style>
 </head>
@@ -31,11 +34,10 @@
   <header>
     <div>
       <h1>Spartan Movies</h1>
-      <p class="meta">Translated movies • Daily free limit + flexible passes</p>
+      <p class="meta">Dashboard • Translated VJ Movies • Free Live TVs</p>
     </div>
     <div class="status-bar">
-      <span class="pill" id="planStatus">Pass: Free Daily Limit</span>
-      <span class="pill" id="watchCount">Free watches used today: 0 / 2</span>
+      <span class="pill" id="watchCount">Free movie watches today: 0 / 2</span>
       <button class="secondary" id="installBtn" style="display:none;">Install App</button>
     </div>
   </header>
@@ -43,46 +45,73 @@
   <div class="msg" id="messageBox"></div>
 
   <div class="section-head">
+    <h2>Dashboard</h2>
+    <button class="secondary" onclick="resetDemoStats()">Reset Counters</button>
+  </div>
+  <div class="dashboard">
+    <div class="stat-box">
+      <div class="stat-label">Translated Movies</div>
+      <div class="stat-value" id="dashMoviesCount">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Active VJ Filter</div>
+      <div class="stat-value" id="dashActiveVj">All VJs</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Free Live TVs</div>
+      <div class="stat-value" id="dashLiveCount">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">Total Plays</div>
+      <div class="stat-value" id="dashTotalPlays">0</div>
+    </div>
+  </div>
+
+  <div class="section-head">
     <h2>Translated Movies</h2>
     <label class="meta">
       VJ:
-      <select id="vjFilter" onchange="renderMovies()">
+      <select id="vjFilter" onchange="onVjChange()">
         <option value="ALL">All VJs</option>
       </select>
     </label>
   </div>
   <div class="grid" id="movieGrid"></div>
 
-  <h2>Subscription Passes (UGX)</h2>
-  <div class="grid" id="planGrid"></div>
+  <div class="section-head">
+    <h2>Free Live TVs</h2>
+    <span class="meta">Open access live channels</span>
+  </div>
+  <div class="grid" id="liveTvGrid"></div>
 
   <script>
-    const FREE_DAILY_LIMIT = 2;
+    const FREE_DAILY_MOVIE_LIMIT = 2;
+
     const movies = [
-      { id: "m1", title: "Spartan Vanguard", vj: "VJ Junior", genre: "Action", year: 2025 },
-      { id: "m2", title: "Night Over Kampala", vj: "VJ Emmy", genre: "Drama", year: 2024 },
-      { id: "m3", title: "Laughs on the Block", vj: "VJ Ice P", genre: "Comedy", year: 2025 },
-      { id: "m4", title: "Signal in the Valley", vj: "VJ Jingo", genre: "Thriller", year: 2024 }
+      { id: "m1", title: "Spartan Vanguard", vj: "VJ Junior", genre: "Action", year: 2025, streamUrl: "" },
+      { id: "m2", title: "Night Over Kampala", vj: "VJ Emmy", genre: "Drama", year: 2024, streamUrl: "" },
+      { id: "m3", title: "Laughs on the Block", vj: "VJ Ice P", genre: "Comedy", year: 2025, streamUrl: "" },
+      { id: "m4", title: "Signal in the Valley", vj: "VJ Jingo", genre: "Thriller", year: 2024, streamUrl: "" }
     ];
 
-    const plans = [
-      { id: "daily", name: "Daily Pass", price: "1,000 UGX / day" },
-      { id: "weekly", name: "Weekly Pass", price: "4,000 UGX / week" },
-      { id: "monthly", name: "Monthly Pass", price: "10,000 UGX / month" },
-      { id: "yearly", name: "Yearly Pass", price: "20,000 UGX / year" }
+    const liveTvs = [
+      { id: "tv1", channel: "Spartan News Live", category: "News & Current Affairs", streamUrl: "" },
+      { id: "tv2", channel: "Spartan Sports 24", category: "Sports & Highlights", streamUrl: "" },
+      { id: "tv3", channel: "Spartan Music & Culture", category: "Entertainment", streamUrl: "" }
     ];
 
     const todayKey = new Date().toISOString().slice(0, 10);
-    let state = JSON.parse(localStorage.getItem("spartanMoviesState") || "{}");
+    let state = JSON.parse(localStorage.getItem("spartanDashboardState") || "{}");
     if (state.date !== todayKey) {
       state.date = todayKey;
-      state.freeUsed = 0;
+      state.freeMoviesUsed = 0;
     }
-    if (!state.activePlan) state.activePlan = null;
+    if (typeof state.totalPlays !== "number") state.totalPlays = 0;
 
     function saveState() {
-      localStorage.setItem("spartanMoviesState", JSON.stringify(state));
-      renderStatus();
+      localStorage.setItem("spartanDashboardState", JSON.stringify(state));
+      renderHeader();
+      renderDashboard();
       renderMovies();
     }
 
@@ -92,11 +121,19 @@
       box.style.display = "block";
     }
 
-    function renderStatus() {
-      document.getElementById("planStatus").textContent =
-        "Pass: " + (state.activePlan ? state.activePlan : "Free Daily Limit");
+    function renderHeader() {
       document.getElementById("watchCount").textContent =
-        "Free watches used today: " + state.freeUsed + " / " + FREE_DAILY_LIMIT;
+        "Free movie watches today: " + state.freeMoviesUsed + " / " + FREE_DAILY_MOVIE_LIMIT;
+    }
+
+    function renderDashboard() {
+      const selectedVj = document.getElementById("vjFilter").value;
+      const filteredMovies = selectedVj === "ALL" ? movies : movies.filter((m) => m.vj === selectedVj);
+
+      document.getElementById("dashMoviesCount").textContent = String(filteredMovies.length);
+      document.getElementById("dashActiveVj").textContent = selectedVj === "ALL" ? "All VJs" : selectedVj;
+      document.getElementById("dashLiveCount").textContent = String(liveTvs.length);
+      document.getElementById("dashTotalPlays").textContent = String(state.totalPlays);
     }
 
     function populateVjFilter() {
@@ -110,32 +147,40 @@
       });
     }
 
-    function watchMovie(title, vj) {
-      const label = `${title} (${vj})`;
-      if (state.activePlan) {
-        showMessage("Playing \"" + label + "\" with your active " + state.activePlan + ".");
-        return;
-      }
-      if (state.freeUsed < FREE_DAILY_LIMIT) {
-        state.freeUsed += 1;
-        saveState();
-        showMessage("Playing \"" + label + "\" (" + state.freeUsed + " of " + FREE_DAILY_LIMIT + " free daily watches used).");
-      } else {
-        showMessage("Daily free limit reached. Choose a pass below to keep watching today.");
-      }
+    function onVjChange() {
+      renderDashboard();
+      renderMovies();
     }
 
-    function selectPlan(planName) {
-      state.activePlan = planName;
+    function watchMovie(title, vj) {
+      if (state.freeMoviesUsed >= FREE_DAILY_MOVIE_LIMIT) {
+        showMessage("Daily free movie limit reached (" + FREE_DAILY_MOVIE_LIMIT + "/" + FREE_DAILY_MOVIE_LIMIT + ").");
+        return;
+      }
+      state.freeMoviesUsed += 1;
+      state.totalPlays += 1;
       saveState();
-      showMessage(planName + " activated for this browser session (connect your payment gateway for live billing).");
+      showMessage("Starting \"" + title + "\" (" + vj + ") — add a valid streamUrl in code to play live video.");
+    }
+
+    function watchLiveTv(channel) {
+      state.totalPlays += 1;
+      saveState();
+      showMessage("Tuning into Free Live TV: \"" + channel + "\" — add a valid streamUrl in code to broadcast live.");
+    }
+
+    function resetDemoStats() {
+      state.freeMoviesUsed = 0;
+      state.totalPlays = 0;
+      saveState();
+      showMessage("Counters reset for today.");
     }
 
     function renderMovies() {
       const grid = document.getElementById("movieGrid");
       const selectedVj = document.getElementById("vjFilter").value;
       grid.innerHTML = "";
-      const freeExhausted = !state.activePlan && state.freeUsed >= FREE_DAILY_LIMIT;
+      const limitReached = state.freeMoviesUsed >= FREE_DAILY_MOVIE_LIMIT;
       const filtered = selectedVj === "ALL" ? movies : movies.filter((m) => m.vj === selectedVj);
 
       filtered.forEach((m) => {
@@ -147,26 +192,27 @@
             <h3 style="margin-top:6px;">${m.title}</h3>
             <p class="meta">${m.genre} • ${m.year} • Translated</p>
           </div>
-          <button ${freeExhausted ? "disabled" : ""} onclick="watchMovie('${m.title.replace(/'/g, "\\'")}', '${m.vj.replace(/'/g, "\\'")}')">
-            ${freeExhausted ? "Limit Reached" : "Watch Now"}
+          <button ${limitReached ? "disabled" : ""} onclick="watchMovie('${m.title.replace(/'/g, "\\'")}', '${m.vj.replace(/'/g, "\\'")}')">
+            ${limitReached ? "Daily Limit Reached" : "Watch Movie"}
           </button>
         `;
         grid.appendChild(card);
       });
     }
 
-    function renderPlans() {
-      const grid = document.getElementById("planGrid");
+    function renderLiveTvs() {
+      const grid = document.getElementById("liveTvGrid");
       grid.innerHTML = "";
-      plans.forEach((p) => {
+      liveTvs.forEach((tv) => {
         const card = document.createElement("div");
         card.className = "card";
         card.innerHTML = `
           <div>
-            <h3>${p.name}</h3>
-            <p class="price">${p.price}</p>
+            <span class="live-tag">FREE LIVE TV</span>
+            <h3 style="margin-top:6px;">${tv.channel}</h3>
+            <p class="meta">${tv.category}</p>
           </div>
-          <button onclick="selectPlan('${p.name}')">Select ${p.name}</button>
+          <button onclick="watchLiveTv('${tv.channel.replace(/'/g, "\\'")}')">Watch Live</button>
         `;
         grid.appendChild(card);
       });
@@ -187,9 +233,10 @@
     });
 
     populateVjFilter();
-    renderStatus();
+    renderHeader();
+    renderDashboard();
     renderMovies();
-    renderPlans();
+    renderLiveTvs();
   </script>
 </body>
 </html>
